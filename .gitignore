@@ -1,0 +1,9 @@
+# Dependencies
+node_modules/
+
+# Secrets
+backend/settings.json
+backend/database.sqlite
+
+# Logs
+*.log
