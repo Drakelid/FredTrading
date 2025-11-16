@@ -7,20 +7,7 @@ const Dashboard = () => {
   const [bots, setBots] = useState([]);
 
   const fetchBots = async () => {
-    const { data } = await axios.get('http://localhost:3001/api/bots');
-    for (const bot of data) {
-      const { data: trades } = await axios.get(`http://localhost:3001/api/bots/${bot.id}/trades`);
-      const openTrades = trades.filter(t => t.status === 'OPEN');
-      const totalInvestment = openTrades.reduce((sum, trade) => sum + trade.price * trade.quantity, 0);
-      const avgPrice = openTrades.reduce((sum, trade) => sum + trade.price, 0) / openTrades.length;
-      const { data: ticker } = await axios.get(`https://api.binance.com/api/v3/ticker/price?symbol=${bot.tradingPair}`);
-      const currentPrice = parseFloat(ticker.price);
-      const pnl = totalInvestment > 0 ? (currentPrice - avgPrice) / avgPrice * 100 : 0;
-
-      bot.totalInvestment = totalInvestment.toFixed(2);
-      bot.pnl = pnl.toFixed(2);
-      bot.safetyOrdersFilled = openTrades.length - 1;
-    }
+    const { data } = await axios.get('http://localhost:3001/api/bots/dashboard');
     setBots(data);
   };
 

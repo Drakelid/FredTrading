@@ -2,37 +2,41 @@ const { calculateRSI, calculateMACD, calculateBollingerBands } = require('../uti
 const { createPaperTrade, getOpenPaperTrades } = require('../services/paperTradingService');
 
 const executeDCA = async (bot, closePrices) => {
-  const openTrades = await getOpenPaperTrades(bot.id);
+  try {
+    const openTrades = await getOpenPaperTrades(bot.id);
 
-  if (openTrades.length === 0) {
-    // No open trades, check for entry condition
-    const indicatorValue = await getIndicatorValue(bot, closePrices);
-    if (shouldEnter(bot, indicatorValue)) {
-      await createPaperTrade(bot.id, bot.tradingPair, 'BUY', bot.initialOrderSize, closePrices[closePrices.length - 1]);
-    }
-  } else {
-    // Open trades, check for take profit or safety orders
-    const avgPrice = openTrades.reduce((sum, trade) => sum + trade.price, 0) / openTrades.length;
-    const currentPrice = closePrices[closePrices.length - 1];
-    const pnl = (currentPrice - avgPrice) / avgPrice * 100;
-
-    if (pnl >= bot.takeProfitPercentage) {
-      // Take profit
-      for (const trade of openTrades) {
-        await createPaperTrade(bot.id, bot.tradingPair, 'SELL', trade.quantity, currentPrice);
+    if (openTrades.length === 0) {
+      // No open trades, check for entry condition
+      const indicatorValue = await getIndicatorValue(bot, closePrices);
+      if (shouldEnter(bot, indicatorValue, closePrices)) {
+        await createPaperTrade(bot.id, bot.tradingPair, 'BUY', bot.initialOrderSize, closePrices[closePrices.length - 1]);
       }
     } else {
-      // Check for safety orders
-      const safetyOrders = JSON.parse(bot.safetyOrders);
-      for (const order of safetyOrders) {
-        if (currentPrice <= avgPrice * (1 - order.priceDeviation)) {
-          const openSafetyOrders = openTrades.filter(t => t.price <= avgPrice * (1 - order.priceDeviation));
-          if (openSafetyOrders.length < order.count) {
-            await createPaperTrade(bot.id, bot.tradingPair, 'BUY', order.size, currentPrice);
+      // Open trades, check for take profit or safety orders
+      const avgPrice = openTrades.reduce((sum, trade) => sum + trade.price, 0) / openTrades.length;
+      const currentPrice = closePrices[closePrices.length - 1];
+      const pnl = (currentPrice - avgPrice) / avgPrice * 100;
+
+      if (pnl >= bot.takeProfitPercentage) {
+        // Take profit
+        for (const trade of openTrades) {
+          await createPaperTrade(bot.id, bot.tradingPair, 'SELL', trade.quantity, currentPrice);
+        }
+      } else {
+        // Check for safety orders
+        const safetyOrders = JSON.parse(bot.safetyOrders);
+        for (const order of safetyOrders) {
+          if (currentPrice <= avgPrice * (1 - order.priceDeviation)) {
+            const openSafetyOrders = openTrades.filter(t => t.price <= avgPrice * (1 - order.priceDeviation));
+            if (openSafetyOrders.length < order.count) {
+              await createPaperTrade(bot.id, bot.tradingPair, 'BUY', order.size, currentPrice);
+            }
           }
         }
       }
     }
+  } catch (err) {
+    console.error(`Error executing DCA for bot ${bot.id}:`, err);
   }
 };
 
@@ -50,7 +54,7 @@ const getIndicatorValue = async (bot, closePrices) => {
   }
 };
 
-const shouldEnter = (bot, indicatorValue) => {
+const shouldEnter = (bot, indicatorValue, closePrices) => {
   const indicatorSettings = JSON.parse(bot.indicatorSettings);
   switch (bot.indicator) {
     case 'RSI':
